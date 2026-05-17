@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>造型提示詞分析儀</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600&family=DM+Mono:wght@400;500&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --ink: #1a1410;
+    --ink-2: #3d3530;
+    --ink-3: #7a6f68;
+    --paper: #faf8f5;
+    --paper-2: #f3efe9;
+    --paper-3: #e8e2d9;
+    --gold: #b8935a;
+    --gold-light: #d4b483;
+    --gold-pale: #f0e6d0;
+    --accent: #8b5e3c;
+    --red: #c04040;
+    --green: #3a7a5a;
+    --border: rgba(90,70,50,0.15);
+    --border-2: rgba(90,70,50,0.25);
+    --shadow: 0 2px 16px rgba(30,20,10,0.08);
+    --shadow-lg: 0 8px 40px rgba(30,20,10,0.14);
+    --radius: 4px;
+    --radius-lg: 8px;
+    --mono: 'DM Mono', monospace;
+    --serif: 'Noto Serif TC', serif;
+    --sans: 'Outfit', sans-serif;
+  }
+
+  body {
+    font-family: var(--sans);
+    background: var(--paper);
+    color: var(--ink);
+    min-height: 100vh;
+    font-size: 15px;
+    line-height: 1.6;
+  }
+
+  /* ── Header ── */
+  header {
+    border-bottom: 1px solid var(--border-2);
+    padding: 20px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--paper);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    backdrop-filter: blur(8px);
+  }
+  .logo {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+  .logo-mark {
+    font-family: var(--serif);
+    font-size: 22px;
+    color: var(--gold);
+    letter-spacing: 2px;
+  }
+  .logo-sub {
+    font-size: 11px;
+    color: var(--ink-3);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    font-weight: 500;
+  }
+  .header-badge {
+    font-size: 11px;
+    color: var(--ink-3);
+    border: 0.5px solid var(--border-2);
+    padding: 4px 10px;
+    border-radius: 20px;
+    letter-spacing: 1px;
+  }
+
+  /* ── Main layout ── */
+  main { max-width: 1200px; margin: 0 auto; padding: 40px 32px; }
+
+  /* ── API Key section ── */
+  .api-section {
+    background: var(--paper-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 20px 24px;
+    margin-bottom: 32px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .api-section label {
+    font-size: 12px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .api-input-wrap {
+    flex: 1;
+    min-width: 240px;
+    position: relative;
+  }
+  .api-input-wrap input {
+    width: 100%;
+    font-family: var(--mono);
+    font-size: 13px;
+    background: var(--paper);
+    border: 1px solid var(--border-2);
+    border-radius: var(--radius);
+    padding: 9px 38px 9px 12px;
+    color: var(--ink);
+    outline: none;
+    transition: border-color .2s;
+  }
+  .api-input-wrap input:focus { border-color: var(--gold); }
+  .api-toggle {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: var(--ink-3);
+    font-size: 13px;
+    padding: 2px;
+    line-height: 1;
+  }
+  .api-status {
+    font-size: 12px;
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .api-status.ok { background: #e6f4ec; color: #1f6b3a; }
+  .api-status.empty { background: var(--gold-pale); color: var(--accent); }
+
+  /* ── Upload zone ── */
+  .upload-section { margin-bottom: 36px; }
+  .section-label {
+    font-size: 11px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    font-weight: 500;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .section-label::after {
+    content: '';
+    flex: 1;
+    height: 0.5px;
+    background: var(--border-2);
+  }
+
+  #drop-zone {
+    border: 1.5px dashed var(--border-2);
+    border-radius: var(--radius-lg);
+    padding: 48px 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: all .25s;
+    background: var(--paper-2);
+    position: relative;
+  }
+  #drop-zone:hover, #drop-zone.drag-over {
+    border-color: var(--gold);
+    background: var(--gold-pale);
+  }
+  #drop-zone input[type=file] {
+    position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+  }
+  .drop-icon {
+    font-size: 40px;
+    margin-bottom: 12px;
+    display: block;
+    color: var(--gold);
+    font-style: normal;
+  }
+  .drop-title {
+    font-family: var(--serif);
+    font-size: 18px;
+    color: var(--ink-2);
+    margin-bottom: 6px;
+  }
+  .drop-hint {
+    font-size: 12px;
+    color: var(--ink-3);
+    letter-spacing: 0.5px;
+  }
+
+  /* ── Preview grid ── */
+  #preview-section { display: none; margin-bottom: 36px; }
+  #preview-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .preview-item {
+    position: relative;
+    border-radius: var(--radius);
+    overflow: hidden;
+    border: 1px solid var(--border);
+    aspect-ratio: 1;
+    background: var(--paper-3);
+  }
+  .preview-item img {
+    width: 100%; height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .preview-remove {
+    position: absolute;
+    top: 5px; right: 5px;
+    width: 22px; height: 22px;
+    background: rgba(20,10,5,0.7);
+    color: #fff;
+    border: none;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 14px;
+    line-height: 1;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0;
+    transition: opacity .2s;
+  }
+  .preview-item:hover .preview-remove { opacity: 1; }
+  .preview-name {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    background: rgba(20,10,5,0.55);
+    color: #fff;
+    font-size: 10px;
+    padding: 4px 6px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-family: var(--mono);
+  }
+
+  .preview-actions { display: flex; gap: 10px; align-items: center; }
+
+  /* ── Buttons ── */
+  .btn {
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.5px;
+    padding: 10px 22px;
+    border-radius: var(--radius);
+    border: none;
+    cursor: pointer;
+    transition: all .2s;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    white-space: nowrap;
+  }
+  .btn-primary {
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .btn-primary:hover { background: var(--ink-2); transform: translateY(-1px); box-shadow: var(--shadow); }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-primary:disabled { background: var(--paper-3); color: var(--ink-3); cursor: not-allowed; transform: none; box-shadow: none; }
+  .btn-outline {
+    background: transparent;
+    color: var(--ink-2);
+    border: 1px solid var(--border-2);
+  }
+  .btn-outline:hover { border-color: var(--ink-3); background: var(--paper-2); }
+  .btn-gold {
+    background: var(--gold);
+    color: #fff;
+  }
+  .btn-gold:hover { background: var(--accent); transform: translateY(-1px); box-shadow: var(--shadow); }
+  .btn-gold:disabled { background: var(--gold-pale); color: var(--gold-light); cursor: not-allowed; transform: none; box-shadow: none; }
+
+  /* ── Analysis options ── */
+  .options-section { margin-bottom: 28px; }
+  .options-grid {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .option-chip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border: 1px solid var(--border-2);
+    border-radius: 20px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink-3);
+    transition: all .2s;
+    user-select: none;
+    background: var(--paper-2);
+  }
+  .option-chip input { display: none; }
+  .option-chip.active {
+    border-color: var(--gold);
+    background: var(--gold-pale);
+    color: var(--accent);
+  }
+  .option-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--border-2);
+    transition: background .2s;
+  }
+  .option-chip.active .option-dot { background: var(--gold); }
+
+  /* ── Lang toggle ── */
+  .lang-toggle {
+    display: flex;
+    gap: 0;
+    border: 1px solid var(--border-2);
+    border-radius: var(--radius);
+    overflow: hidden;
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .lang-btn {
+    padding: 7px 14px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    color: var(--ink-3);
+    transition: all .15s;
+  }
+  .lang-btn.active { background: var(--ink); color: var(--paper); }
+
+  /* ── Results ── */
+  #results-section { display: none; }
+  .result-card {
+    background: var(--paper);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    margin-bottom: 20px;
+    overflow: hidden;
+    box-shadow: var(--shadow);
+    transition: box-shadow .2s;
+  }
+  .result-card:hover { box-shadow: var(--shadow-lg); }
+  .result-header {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .result-thumb {
+    width: 120px;
+    min-height: 90px;
+    flex-shrink: 0;
+    object-fit: cover;
+    display: block;
+    border-right: 1px solid var(--border);
+    background: var(--paper-3);
+  }
+  .result-meta {
+    padding: 16px 20px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+  }
+  .result-filename {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--ink-3);
+  }
+  .result-number {
+    font-family: var(--serif);
+    font-size: 22px;
+    color: var(--gold);
+    font-weight: 600;
+    line-height: 1;
+  }
+  .result-status {
+    font-size: 11px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  .result-status.analyzing { color: var(--gold); }
+  .result-status.done { color: var(--green); }
+  .result-status.error { color: var(--red); }
+
+  .result-body { padding: 20px 24px; }
+  .prompt-sections { display: flex; flex-direction: column; gap: 14px; }
+  .prompt-group { }
+  .prompt-group-label {
+    font-size: 10px;
+    letter-spacing: 2.5px;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    font-weight: 500;
+    margin-bottom: 7px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .prompt-group-label .group-icon {
+    width: 18px; height: 18px;
+    border-radius: 3px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px;
+    flex-shrink: 0;
+  }
+  .prompt-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .prompt-tag {
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 4px 10px;
+    border-radius: var(--radius);
+    border: 0.5px solid;
+    line-height: 1.4;
+    cursor: pointer;
+    transition: all .15s;
+    user-select: none;
+  }
+  .prompt-tag:hover { opacity: 0.75; transform: translateY(-1px); }
+  .prompt-tag:active { transform: scale(0.96); }
+
+  /* category colors */
+  .tag-outfit   { background: #f0eaf8; color: #5a3e8a; border-color: #d0b8f0; }
+  .tag-hair     { background: #fdf0f5; color: #8a3e60; border-color: #f0b8cc; }
+  .tag-scene    { background: #eaf4f0; color: #2a6a4a; border-color: #9fd0b8; }
+  .tag-style    { background: #fff5e6; color: #8a5a1a; border-color: #f0c880; }
+  .tag-compose  { background: #e8f0fb; color: #1a4a8a; border-color: #90b8f0; }
+  .tag-lighting { background: #f5f0e8; color: #7a5a2a; border-color: #d0b880; }
+  .tag-general  { background: var(--paper-2); color: var(--ink-2); border-color: var(--border-2); }
+
+  /* Full prompt block */
+  .full-prompt-wrap {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 0.5px solid var(--border);
+  }
+  .full-prompt-label {
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    font-weight: 500;
+    margin-bottom: 8px;
+  }
+  .full-prompt-box {
+    background: var(--paper-2);
+    border: 0.5px solid var(--border-2);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.65;
+    color: var(--ink-2);
+    white-space: pre-wrap;
+    word-break: break-all;
+    position: relative;
+  }
+  .copy-btn {
+    position: absolute;
+    top: 8px; right: 8px;
+    background: var(--paper);
+    border: 0.5px solid var(--border-2);
+    border-radius: var(--radius);
+    padding: 4px 9px;
+    font-size: 11px;
+    cursor: pointer;
+    color: var(--ink-3);
+    transition: all .15s;
+    font-family: var(--sans);
+  }
+  .copy-btn:hover { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .copy-btn.copied { background: var(--green); color: #fff; border-color: var(--green); }
+
+  .result-loading {
+    padding: 30px 24px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--ink-3);
+    font-size: 13px;
+  }
+  .spinner {
+    width: 20px; height: 20px;
+    border: 2px solid var(--border-2);
+    border-top-color: var(--gold);
+    border-radius: 50%;
+    animation: spin .8s linear infinite;
+    flex-shrink: 0;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Global copy all ── */
+  .results-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .results-count {
+    font-family: var(--serif);
+    font-size: 15px;
+    color: var(--ink-2);
+  }
+  .results-count span { color: var(--gold); font-size: 20px; font-weight: 600; }
+
+  /* ── Progress bar ── */
+  #progress-wrap {
+    display: none;
+    margin-bottom: 24px;
+  }
+  .progress-bar-bg {
+    background: var(--paper-3);
+    border-radius: 4px;
+    height: 4px;
+    overflow: hidden;
+    margin-top: 6px;
+  }
+  .progress-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--gold), var(--accent));
+    border-radius: 4px;
+    transition: width .4s ease;
+    width: 0%;
+  }
+  .progress-text {
+    font-size: 12px;
+    color: var(--ink-3);
+    font-family: var(--mono);
+  }
+
+  /* ── Toast ── */
+  #toast {
+    position: fixed;
+    bottom: 28px; right: 28px;
+    background: var(--ink);
+    color: #fff;
+    padding: 10px 18px;
+    border-radius: var(--radius);
+    font-size: 13px;
+    transform: translateY(80px);
+    opacity: 0;
+    transition: all .25s;
+    pointer-events: none;
+    z-index: 9999;
+    font-family: var(--mono);
+  }
+  #toast.show { transform: translateY(0); opacity: 1; }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border-2); border-radius: 3px; }
+
+  @media (max-width: 600px) {
+    main { padding: 24px 16px; }
+    header { padding: 16px; }
+    .result-thumb { width: 80px; min-height: 70px; }
+    #preview-grid { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <span class="logo-mark">✦ 造型識讀</span>
+    <span class="logo-sub">Prompt Extractor</span>
+  </div>
+  <span class="header-badge">Powered by Claude Vision</span>
+</header>
+
+<main>
+
+  <!-- API Key -->
+  <div class="api-section">
+    <label>NVIDIA API KEY</label>
+    <div class="api-input-wrap">
+      <input type="password" id="api-key" placeholder="nvapi-..." autocomplete="off" />
+      <button class="api-toggle" onclick="toggleKey()" title="顯示/隱藏">👁</button>
+    </div>
+    <span class="api-status empty" id="api-status">尚未填入</span>
+    <a href="https://build.nvidia.com/" target="_blank" style="font-size:11px;color:var(--gold);text-decoration:none;white-space:nowrap;">取得金鑰 →</a>
+  </div>
+  <!-- Model selector -->
+  <div style="margin-bottom:24px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+    <label style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--ink-3);font-weight:500;white-space:nowrap;">視覺模型</label>
+    <select id="model-select" style="font-family:var(--mono);font-size:12px;background:var(--paper-2);border:1px solid var(--border-2);border-radius:var(--radius);padding:8px 12px;color:var(--ink);outline:none;cursor:pointer;flex:1;min-width:220px;max-width:420px;">
+      <option value="meta/llama-3.2-90b-vision-instruct">meta/llama-3.2-90b-vision-instruct（推薦）</option>
+      <option value="meta/llama-3.2-11b-vision-instruct">meta/llama-3.2-11b-vision-instruct（輕量快速）</option>
+      <option value="meta/llama-4-scout-17b-16e-instruct">meta/llama-4-scout-17b-16e-instruct</option>
+      <option value="microsoft/phi-3.5-vision-instruct">microsoft/phi-3.5-vision-instruct</option>
+      <option value="google/gemma-3-27b-it">google/gemma-3-27b-it</option>
+    </select>
+    <span style="font-size:11px;color:var(--ink-3);">免費額度 1,000 次</span>
+  </div>
+
+  <!-- Upload -->
+  <div class="upload-section">
+    <div class="section-label">上傳照片</div>
+    <div id="drop-zone">
+      <input type="file" id="file-input" accept="image/*" multiple>
+      <i class="drop-icon">🖼</i>
+      <p class="drop-title">拖曳或點擊選擇圖片</p>
+      <p class="drop-hint">支援 JPG、PNG、WEBP・可一次上傳多張</p>
+    </div>
+  </div>
+
+  <!-- Preview -->
+  <div id="preview-section">
+    <div class="section-label">已選圖片</div>
+    <div id="preview-grid"></div>
+    <div class="preview-actions">
+      <button class="btn btn-outline" onclick="clearAll()">清除全部</button>
+      <label class="btn btn-outline" style="cursor:pointer;">
+        <input type="file" accept="image/*" multiple id="add-more" style="display:none">
+        ＋ 繼續加圖
+      </label>
+    </div>
+  </div>
+
+  <!-- Options -->
+  <div class="options-section">
+    <div class="section-label" style="margin-bottom:10px;">辨識項目</div>
+    <div class="options-grid" id="options-grid">
+      <label class="option-chip active" data-key="outfit">
+        <input type="checkbox" checked> <span class="option-dot"></span> 服裝穿搭
+      </label>
+      <label class="option-chip active" data-key="hair">
+        <input type="checkbox" checked> <span class="option-dot"></span> 髮型造型
+      </label>
+      <label class="option-chip active" data-key="scene">
+        <input type="checkbox" checked> <span class="option-dot"></span> 場景環境
+      </label>
+      <label class="option-chip active" data-key="style">
+        <input type="checkbox" checked> <span class="option-dot"></span> 整體風格
+      </label>
+      <label class="option-chip active" data-key="compose">
+        <input type="checkbox" checked> <span class="option-dot"></span> 構圖角度
+      </label>
+      <label class="option-chip active" data-key="lighting">
+        <input type="checkbox" checked> <span class="option-dot"></span> 光線氛圍
+      </label>
+    </div>
+  </div>
+
+  <!-- Language & Analyze -->
+  <div style="display:flex;align-items:center;gap:14px;margin-bottom:36px;flex-wrap:wrap;">
+    <div>
+      <div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--ink-3);font-weight:500;margin-bottom:6px;">提示詞語言</div>
+      <div class="lang-toggle">
+        <button class="lang-btn active" id="lang-en" onclick="setLang('en')">English</button>
+        <button class="lang-btn" id="lang-zh" onclick="setLang('zh')">中文</button>
+        <button class="lang-btn" id="lang-both" onclick="setLang('both')">雙語</button>
+      </div>
+    </div>
+    <button class="btn btn-gold" id="analyze-btn" onclick="startAnalysis()" disabled style="margin-top:auto;">
+      ✦ 開始分析
+    </button>
+  </div>
+
+  <!-- Progress -->
+  <div id="progress-wrap">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <span class="progress-text" id="progress-text">正在分析...</span>
+      <span class="progress-text" id="progress-frac">0 / 0</span>
+    </div>
+    <div class="progress-bar-bg"><div class="progress-bar-fill" id="progress-fill"></div></div>
+  </div>
+
+  <!-- Results -->
+  <div id="results-section">
+    <div class="results-toolbar">
+      <div class="results-count">共 <span id="result-count">0</span> 張分析完成</div>
+      <button class="btn btn-outline" onclick="copyAll()">複製全部提示詞</button>
+    </div>
+    <div id="results-list"></div>
+  </div>
+
+</main>
+
+<div id="toast"></div>
+
+<script>
+let images = [];
+let lang = 'en';
+
+// ── Image loading ──
+document.getElementById('file-input').addEventListener('change', e => handleFiles(e.target.files));
+document.getElementById('add-more').addEventListener('change', e => handleFiles(e.target.files));
+
+const dropZone = document.getElementById('drop-zone');
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag-over');
+  handleFiles(e.dataTransfer.files);
+});
+
+function handleFiles(files) {
+  const arr = Array.from(files).filter(f => f.type.startsWith('image/'));
+  arr.forEach(file => {
+    const reader = new FileReader();
+    reader.onload = ev => {
+      images.push({ file, dataUrl: ev.target.result, name: file.name, id: Date.now() + Math.random() });
+      renderPreviews();
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function renderPreviews() {
+  const grid = document.getElementById('preview-grid');
+  grid.innerHTML = '';
+  images.forEach((img, i) => {
+    const div = document.createElement('div');
+    div.className = 'preview-item';
+    div.innerHTML = `
+      <img src="${img.dataUrl}" alt="${img.name}">
+      <button class="preview-remove" onclick="removeImage(${i})" title="移除">✕</button>
+      <div class="preview-name">${img.name}</div>
+    `;
+    grid.appendChild(div);
+  });
+  document.getElementById('preview-section').style.display = images.length ? 'block' : 'none';
+  updateAnalyzeBtn();
+}
+
+function removeImage(i) {
+  images.splice(i, 1);
+  renderPreviews();
+}
+
+function clearAll() {
+  images = [];
+  renderPreviews();
+  document.getElementById('results-section').style.display = 'none';
+}
+
+// ── API Key ──
+document.getElementById('api-key').addEventListener('input', function() {
+  const v = this.value.trim();
+  const el = document.getElementById('api-status');
+  if (v.startsWith('nvapi-')) {
+    el.className = 'api-status ok'; el.textContent = '已填入 ✓';
+  } else if (v.length > 0) {
+    el.className = 'api-status empty'; el.textContent = '格式異常（應以 nvapi- 開頭）';
+  } else {
+    el.className = 'api-status empty'; el.textContent = '尚未填入';
+  }
+  updateAnalyzeBtn();
+});
+
+function toggleKey() {
+  const el = document.getElementById('api-key');
+  el.type = el.type === 'password' ? 'text' : 'password';
+}
+
+function getKey() { return document.getElementById('api-key').value.trim(); }
+
+function updateAnalyzeBtn() {
+  const hasKey = getKey().length > 0;
+  const hasImages = images.length > 0;
+  document.getElementById('analyze-btn').disabled = !(hasKey && hasImages);
+}
+
+// ── Language ──
+function setLang(l) {
+  lang = l;
+  ['en','zh','both'].forEach(x => document.getElementById('lang-'+x).classList.toggle('active', x===l));
+}
+
+// ── Options ──
+document.getElementById('options-grid').addEventListener('click', e => {
+  const chip = e.target.closest('.option-chip');
+  if (!chip) return;
+  const cb = chip.querySelector('input');
+  cb.checked = !cb.checked;
+  chip.classList.toggle('active', cb.checked);
+});
+
+function getSelectedOptions() {
+  const labels = {
+    outfit: '服裝穿搭 (clothing, outfit, accessories, footwear)',
+    hair: '髮型造型 (hairstyle, hair color, makeup)',
+    scene: '場景環境 (scene, location, background, setting)',
+    style: '整體風格 (overall style, aesthetic, vibe, theme)',
+    compose: '構圖角度 (composition, camera angle, framing, shot type)',
+    lighting: '光線氛圍 (lighting, mood, color tone, atmosphere)'
+  };
+  return Object.entries(labels)
+    .filter(([k]) => document.querySelector(`[data-key="${k}"] input`).checked)
+    .map(([,v]) => v);
+}
+
+// ── Analysis ──
+async function startAnalysis() {
+  const key = getKey();
+  if (!key || images.length === 0) return;
+
+  const options = getSelectedOptions();
+  if (options.length === 0) { showToast('請至少選一個辨識項目'); return; }
+
+  document.getElementById('analyze-btn').disabled = true;
+  document.getElementById('results-section').style.display = 'block';
+  document.getElementById('results-list').innerHTML = '';
+  document.getElementById('result-count').textContent = '0';
+
+  const pw = document.getElementById('progress-wrap');
+  pw.style.display = 'block';
+
+  let done = 0;
+  const total = images.length;
+  document.getElementById('progress-frac').textContent = `0 / ${total}`;
+  document.getElementById('progress-fill').style.width = '0%';
+
+  // pre-render loading cards
+  images.forEach((img, i) => {
+    const card = document.createElement('div');
+    card.className = 'result-card';
+    card.id = `result-card-${i}`;
+    card.innerHTML = `
+      <div class="result-header">
+        <img class="result-thumb" src="${img.dataUrl}" alt="">
+        <div class="result-meta">
+          <div class="result-number">${String(i+1).padStart(2,'0')}</div>
+          <div class="result-filename">${img.name}</div>
+          <div class="result-status analyzing" id="status-${i}">分析中...</div>
+        </div>
+      </div>
+      <div class="result-loading" id="loading-${i}">
+        <div class="spinner"></div>
+        <span>正在辨識圖片內容，請稍候...</span>
+      </div>
+    `;
+    document.getElementById('results-list').appendChild(card);
+  });
+
+  // analyze concurrently (max 2 at once)
+  const queue = images.map((img, i) => ({ img, i }));
+  const workers = 2;
+  let qi = 0;
+
+  async function runNext() {
+    while (qi < queue.length) {
+      const { img, i } = queue[qi++];
+      await analyzeOne(img, i, key, options);
+      done++;
+      document.getElementById('progress-frac').textContent = `${done} / ${total}`;
+      document.getElementById('progress-fill').style.width = `${(done/total)*100}%`;
+      document.getElementById('result-count').textContent = done;
+    }
+  }
+
+  await Promise.all(Array.from({length: workers}, runNext));
+
+  document.getElementById('analyze-btn').disabled = false;
+  showToast(`✦ ${total} 張圖片分析完成！`);
+}
+
+async function analyzeOne(img, i, key, options) {
+  const langInstr = lang === 'en' ? 'Output all prompts in English only.'
+    : lang === 'zh' ? '所有提示詞請用繁體中文輸出。'
+    : 'Output prompts in both English and Traditional Chinese (zh-TW), separated by " / ".';
+
+  const optionsList = options.map((o,n) => `${n+1}. ${o}`).join('\n');
+  const model = document.getElementById('model-select').value;
+
+  const sysPrompt = `You are a professional AI image analysis expert specializing in fashion, styling, and visual composition.
+Analyze the image and extract detailed prompts for each requested category.
+${langInstr}
+Return ONLY valid JSON. No markdown, no code blocks.
+
+JSON format:
+{
+  "outfit": ["tag1", "tag2", ...],
+  "hair": ["tag1", "tag2", ...],
+  "scene": ["tag1", "tag2", ...],
+  "style": ["tag1", "tag2", ...],
+  "compose": ["tag1", "tag2", ...],
+  "lighting": ["tag1", "tag2", ...],
+  "full_prompt": "complete combined prompt string"
+}
+Only include keys for the categories requested. Each array should have 4-10 descriptive tags.
+The full_prompt should be a coherent sentence combining all tags, suitable for image generation.`;
+
+  const userMsg = `Analyze this image for the following categories:\n${optionsList}\n\nReturn JSON as specified.`;
+
+  try {
+    const base64 = img.dataUrl.split(',')[1];
+    const mediaType = img.file.type || 'image/jpeg';
+    const imageDataUrl = `data:${mediaType};base64,${base64}`;
+
+    const resp = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${key}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        model: model,
+        max_tokens: 1024,
+        messages: [
+          { role: 'system', content: sysPrompt },
+          { role: 'user', content: [
+            { type: 'text', text: userMsg },
+            { type: 'image_url', image_url: { url: imageDataUrl } }
+          ]}
+        ]
+      })
+    });
+
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({}));
+      throw new Error(err.message || err.error?.message || `HTTP ${resp.status}`);
+    }
+
+    const data = await resp.json();
+    const text = data.choices[0].message.content.trim();
+    let json;
+    try {
+      const clean = text.replace(/^```json?\s*/i,'').replace(/\s*```$/,'');
+      json = JSON.parse(clean);
+    } catch {
+      throw new Error('JSON 解析失敗，請重試');
+    }
+
+    renderResult(i, json);
+    document.getElementById(`status-${i}`).className = 'result-status done';
+    document.getElementById(`status-${i}`).textContent = '分析完成 ✓';
+  } catch(err) {
+    document.getElementById(`loading-${i}`).innerHTML = `<div style="padding:20px 24px;color:var(--red);font-size:13px;">錯誤：${err.message}</div>`;
+    document.getElementById(`status-${i}`).className = 'result-status error';
+    document.getElementById(`status-${i}`).textContent = '分析失敗';
+  }
+}
+
+const categoryMeta = {
+  outfit:  { label: '服裝穿搭', icon: '👗', cls: 'tag-outfit' },
+  hair:    { label: '髮型造型', icon: '💇', cls: 'tag-hair' },
+  scene:   { label: '場景環境', icon: '🏙', cls: 'tag-scene' },
+  style:   { label: '整體風格', icon: '✨', cls: 'tag-style' },
+  compose: { label: '構圖角度', icon: '📐', cls: 'tag-compose' },
+  lighting:{ label: '光線氛圍', icon: '💡', cls: 'tag-lighting' },
+};
+
+function renderResult(i, json) {
+  const loading = document.getElementById(`loading-${i}`);
+  const catOrder = ['outfit','hair','scene','style','compose','lighting'];
+
+  let html = '<div class="result-body"><div class="prompt-sections">';
+
+  catOrder.forEach(key => {
+    if (!json[key]) return;
+    const meta = categoryMeta[key] || { label: key, icon: '◆', cls: 'tag-general' };
+    html += `<div class="prompt-group">
+      <div class="prompt-group-label">
+        <span class="group-icon">${meta.icon}</span>
+        ${meta.label}
+      </div>
+      <div class="prompt-tags">
+        ${json[key].map(t => `<span class="prompt-tag ${meta.cls}" onclick="copyTag(this,'${t.replace(/'/g,"\\'")}')" title="點擊複製">${t}</span>`).join('')}
+      </div>
+    </div>`;
+  });
+
+  if (json.full_prompt) {
+    html += `<div class="full-prompt-wrap">
+      <div class="full-prompt-label">完整提示詞</div>
+      <div class="full-prompt-box" id="fp-${i}">${escHtml(json.full_prompt)}<button class="copy-btn" onclick="copyFull(${i})">複製</button></div>
+    </div>`;
+  }
+
+  html += '</div></div>';
+  loading.outerHTML = html;
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function copyTag(el, text) {
+  navigator.clipboard.writeText(text).then(() => showToast('已複製：' + text));
+}
+
+function copyFull(i) {
+  const el = document.getElementById(`fp-${i}`);
+  const btn = el.querySelector('.copy-btn');
+  const text = el.childNodes[0].textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    btn.textContent = '已複製 ✓';
+    btn.className = 'copy-btn copied';
+    setTimeout(() => { btn.textContent = '複製'; btn.className = 'copy-btn'; }, 2000);
+  });
+}
+
+function copyAll() {
+  const cards = document.querySelectorAll('[id^="fp-"]');
+  if (!cards.length) { showToast('尚無可複製的提示詞'); return; }
+  const all = Array.from(cards).map((el,i) => {
+    const img = images[i];
+    const name = img ? img.name : `圖片${i+1}`;
+    return `[${name}]\n${el.childNodes[0].textContent}`;
+  }).join('\n\n');
+  navigator.clipboard.writeText(all).then(() => showToast(`已複製 ${cards.length} 張圖片的提示詞`));
+}
+
+// ── Toast ──
+let toastTimer;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
+}
+</script>
+</body>
+</html>
